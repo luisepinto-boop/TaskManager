@@ -1,250 +1,259 @@
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import TaskItem, { type Priority, type Task } from "./TaskItem";
+import "./App.css";
 
-import { useState } from "react";
+type Filter = "all" | "pending" | "completed";
 
-type Task = {
-  id: number;
-  title: string;
-  completed: boolean;
-};
+const STORAGE_KEY = "taskmanager.tasks";
+const initialTasks: Task[] = [
+  { id: 1, title: "Desenvolver tela de login", completed: false, priority: "high" },
+  { id: 2, title: "Criar API de usuários", completed: true, priority: "medium" },
+  { id: 3, title: "Corrigir formulário de cadastro", completed: false, priority: "low" },
+];
 
-export default function App() {
-  const [tasks, setTasks] = useState<Task[]>([
-    {
-      id: 1,
-      title: "Desenvolver tela de login",
-      completed: false,
-    },
-    {
-      id: 2,
-      title: "Criar API de usuários",
-      completed: true,
-    },
-    {
-      id: 3,
-      title: "Corrigir formulário de cadastro",
-      completed: false,
-    },
-  ]);
-
-  const [title, setTitle] = useState("");
-
-  // Cadastro de tarefas
-  function addTask() {
-    if (title.trim() === "") {
-      alert("Digite uma tarefa!");
-      return;
-    }
-
-    const newTask: Task = {
-      id: Date.now(),
-      title: title,
-      completed: false,
-    };
-
-    setTasks([...tasks, newTask]);
-    setTitle("");
-  }
-
-  // Alterar status da tarefa
-  function toggleTask(id: number) {
-    const updatedTasks = tasks.map((task) => {
-      if (task.id === id) {
-        return {
-          ...task,
-          completed: !task.completed,
-        };
-      }
-
-      return task;
-    });
-
-    setTasks(updatedTasks);
-  }
-
-  // PARTE 1:
-  // Criar função para excluirr uma tarefa.
-
-  // PARTE 2:
-  // Criar função para editar uma tarefa
-
-  // PARTE 3:
-  // Criar filtro para tarefas concluídas e pendentes
-
-  // PARTE 4:
-  // Criar pesquisa pelo título da tarefa
-
-  // PARTE 5:
-  // Implementar prioridades: baixa, média e alta.
-
-  // PARTE 6:
-  // Salvar as tarefas no LocalStorage
-
-  // PARTE 7:
-  // Recuperar as tarefas do LocalStorage ao iniciar o sistema.
-
-  // PARTE 8:
-  // Criar indicador de tarefas concluídas e pendente
-
+function isTask(value: unknown): value is Task {
   return (
-    <main style={styles.container}>
-      <header style={styles.header}>
-        <h1>TaskManager</h1>
-        <p>Gerenciamento de tarefas</p>
-      </header>
-
-      <section style={styles.card}>
-        <h2>Nova tarefa</h2>
-
-        <div style={styles.form}>
-          <input
-            style={styles.input}
-            type="text"
-            placeholder="Digite uma tarefa..."
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-          />
-
-          <button
-            style={styles.addButton}
-            onClick={addTask}
-          >
-            Adicionar
-          </button>
-        </div>
-      </section>
-
-      <section style={styles.card}>
-        <h2>Minhas tarefas</h2>
-
-        {/* TODO 9:
-            Criar campo de pesquisa.
-        */}
-
-        {/* TODO 10:
-            Criar opções de filtro.
-        */}
-
-        <div>
-          {tasks.map((task) => (
-            <article key={task.id} style={styles.task}>
-              <div>
-                <strong
-                  style={{
-                    textDecoration: task.completed
-                      ? "line-through"
-                      : "none",
-                  }}
-                >
-                  {task.title}
-                </strong>
-
-                <p>
-                  Status:{" "}
-                  {task.completed
-                    ? "Concluída"
-                    : "Pendente"}
-                </p>
-              </div>
-
-              <div style={styles.actions}>
-                <button
-                  style={styles.completeButton}
-                  onClick={() => toggleTask(task.id)}
-                >
-                  {task.completed
-                    ? "Reabrir"
-                    : "Concluir"}
-                </button>
-
-                {/* TODO 11:
-                    Criar botão de edição.
-                */}
-
-                {/* TODO 12:
-                    Criar botão de exclusão.
-                */}
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <footer style={styles.footer}>
-        TaskManager - Projeto de Desenvolvimento de Sistemas
-      </footer>
-    </main>
+    typeof value === "object" &&
+    value !== null &&
+    "id" in value &&
+    typeof value.id === "number" &&
+    "title" in value &&
+    typeof value.title === "string" &&
+    "completed" in value &&
+    typeof value.completed === "boolean" &&
+    "priority" in value &&
+    (value.priority === "low" || value.priority === "medium" || value.priority === "high")
   );
 }
 
-const styles: Record<string, React.CSSProperties> = {
-  container: {
-    maxWidth: "850px",
-    margin: "40px auto",
-    padding: "20px",
-    fontFamily: "Arial, sans-serif",
-    color: "#1e293b",
-  },
+function isTaskList(value: unknown): value is Task[] {
+  return Array.isArray(value) && value.every(isTask);
+}
 
-  header: {
-    marginBottom: "30px",
-  },
+function loadTasks(): Task[] {
+  try {
+    const storedTasks = localStorage.getItem(STORAGE_KEY);
+    if (storedTasks === null) return initialTasks;
 
-  card: {
-    background: "#ffffff",
-    padding: "22px",
-    borderRadius: "12px",
-    marginBottom: "20px",
-    boxShadow: "0 2px 10px rgba(0,0,0,0.08)",
-  },
+    const parsed: unknown = JSON.parse(storedTasks);
+    if (isTaskList(parsed)) return parsed;
+    throw new Error("Os dados salvos não estão em um formato válido.");
+  } catch (error) {
+    console.error("Não foi possível carregar as tarefas salvas.", error);
+    return initialTasks;
+  }
+}
 
-  form: {
-    display: "flex",
-    gap: "10px",
-  },
-
-  input: {
-    flex: 1,
-    padding: "12px",
-    border: "1px solid #cbd5e1",
-    borderRadius: "8px",
-  },
-
-  addButton: {
-    padding: "12px 20px",
-    background: "#2563eb",
-    color: "#ffffff",
-    border: "none",
-    borderRadius: "8px",
-    cursor: "pointer",
-  },
-
-  task: {
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "center",
-    padding: "15px 0",
-    borderBottom: "1px solid #e2e8f0",
-    gap: "10px",
-  },
-
-  actions: {
-    display: "flex",
-    gap: "8px",
-  },
-
-  completeButton: {
-    padding: "8px 12px",
-    background: "#dcfce7",
-    color: "#166534",
-    border: "none",
-    borderRadius: "6px",
-    cursor: "pointer",
-  },
-
-  footer: {
-    textAlign: "center",
-    padding: "20px",
-    color: "#64748b",
-    fontSize: "13px",
-  },
+const priorityLabels: Record<Priority, string> = {
+  low: "Baixa",
+  medium: "Média",
+  high: "Alta",
 };
+
+function SummaryCard({ label, value, tone }: { label: string; value: number; tone: string }) {
+  return (
+    <article className={`summary-card ${tone}`}>
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </article>
+  );
+}
+
+export default function App() {
+  const [tasks, setTasks] = useState<Task[]>(loadTasks);
+  const [title, setTitle] = useState("");
+  const [priority, setPriority] = useState<Priority>("medium");
+  const [titleError, setTitleError] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
+  const [search, setSearch] = useState("");
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editPriority, setEditPriority] = useState<Priority>("medium");
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+    } catch (error) {
+      console.error("Não foi possível salvar as tarefas.", error);
+    }
+  }, [tasks]);
+
+  const completedCount = tasks.filter((task) => task.completed).length;
+  const pendingCount = tasks.length - completedCount;
+  const visibleTasks = useMemo(() => {
+    const normalizedSearch = search.trim().toLocaleLowerCase("pt-BR");
+    return tasks.filter((task) => {
+      const matchesFilter =
+        filter === "all" ||
+        (filter === "pending" && !task.completed) ||
+        (filter === "completed" && task.completed);
+      return matchesFilter && task.title.toLocaleLowerCase("pt-BR").includes(normalizedSearch);
+    });
+  }, [filter, search, tasks]);
+
+  function addTask(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const cleanTitle = title.trim();
+    if (!cleanTitle) {
+      setTitleError("Digite um título para a tarefa.");
+      return;
+    }
+    setTitleError("");
+    setTasks((current) => [
+      ...current,
+      { id: Date.now(), title: cleanTitle, completed: false, priority },
+    ]);
+    setTitle("");
+    setPriority("medium");
+  }
+
+  function toggleTask(id: number) {
+    setTasks((current) =>
+      current.map((task) => (task.id === id ? { ...task, completed: !task.completed } : task)),
+    );
+  }
+
+  function removeTask(id: number, taskTitle: string) {
+    if (window.confirm(`Tem certeza que deseja excluir "${taskTitle}"?`)) {
+      setTasks((current) => current.filter((task) => task.id !== id));
+      if (editingId === id) setEditingId(null);
+    }
+  }
+
+  function startEditing(task: Task) {
+    setEditingId(task.id);
+    setEditTitle(task.title);
+    setEditPriority(task.priority);
+  }
+
+  function saveEdit(id: number) {
+    const cleanTitle = editTitle.trim();
+    if (!cleanTitle) return;
+    setTasks((current) =>
+      current.map((task) =>
+        task.id === id ? { ...task, title: cleanTitle, priority: editPriority } : task,
+      ),
+    );
+    setEditingId(null);
+  }
+
+  return (
+    <main className="app-shell">
+      <header className="page-header">
+        <div className="brand-mark" aria-hidden="true">✓</div>
+        <div>
+          <p className="eyebrow">ORGANIZE SEU DIA</p>
+          <h1>Task<span>Manager</span></h1>
+          <p className="subtitle">Um passo de cada vez. Você consegue.</p>
+        </div>
+      </header>
+
+      <section className="dashboard" aria-label="Resumo das tarefas">
+        <SummaryCard label="Total de tarefas" value={tasks.length} tone="total" />
+        <SummaryCard label="Pendentes" value={pendingCount} tone="pending" />
+        <SummaryCard label="Concluídas" value={completedCount} tone="completed" />
+      </section>
+
+      <section className="panel new-task-panel">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">COMECE POR AQUI</p>
+            <h2>Adicionar tarefa</h2>
+          </div>
+          <span className="heading-icon" aria-hidden="true">＋</span>
+        </div>
+        <form className="new-task-form" onSubmit={addTask}>
+          <label className="sr-only" htmlFor="new-task-title">Título da tarefa</label>
+          <input
+            id="new-task-title"
+            value={title}
+            onChange={(event) => {
+              setTitle(event.target.value);
+              if (event.target.value.trim()) setTitleError("");
+            }}
+            placeholder="O que você precisa fazer?"
+            maxLength={120}
+            required
+          />
+          <label className="sr-only" htmlFor="new-task-priority">Prioridade</label>
+          <select
+            id="new-task-priority"
+            value={priority}
+            onChange={(event) => setPriority(event.target.value as Priority)}
+          >
+            {Object.entries(priorityLabels).map(([value, label]) => (
+              <option key={value} value={value}>Prioridade: {label}</option>
+            ))}
+          </select>
+          <button className="primary-button" type="submit">Adicionar <span aria-hidden="true">→</span></button>
+        </form>
+        {titleError && <p className="form-error" role="alert">{titleError}</p>}
+      </section>
+
+      <section className="panel tasks-panel">
+        <div className="section-heading tasks-heading">
+          <div>
+            <p className="eyebrow">NO SEU RITMO</p>
+            <h2>Suas tarefas <span className="task-count">{tasks.length}</span></h2>
+          </div>
+          <label className="search-box">
+            <span aria-hidden="true">⌕</span>
+            <span className="sr-only">Pesquisar tarefas</span>
+            <input
+              type="search"
+              placeholder="Buscar tarefa..."
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </label>
+        </div>
+
+        <div className="filters" role="group" aria-label="Filtrar tarefas">
+          {([
+            ["all", "Todas"],
+            ["pending", "Pendentes"],
+            ["completed", "Concluídas"],
+          ] as const).map(([value, label]) => (
+            <button
+              key={value}
+              className={`filter-button${filter === value ? " active" : ""}`}
+              type="button"
+              aria-pressed={filter === value}
+              onClick={() => setFilter(value)}
+            >
+              {label}
+              {value === "pending" && <span>{pendingCount}</span>}
+              {value === "completed" && <span>{completedCount}</span>}
+            </button>
+          ))}
+        </div>
+
+        <div className="task-list">
+          {visibleTasks.length > 0 ? visibleTasks.map((task) => (
+            <TaskItem
+              key={task.id}
+              task={task}
+              editing={editingId === task.id}
+              editTitle={editTitle}
+              editPriority={editPriority}
+              onToggle={() => toggleTask(task.id)}
+              onEdit={() => startEditing(task)}
+              onDelete={() => removeTask(task.id, task.title)}
+              onEditTitleChange={setEditTitle}
+              onEditPriorityChange={setEditPriority}
+              onSave={() => saveEdit(task.id)}
+              onCancel={() => setEditingId(null)}
+            />
+          )) : (
+            <div className="empty-state">
+              <span aria-hidden="true">✦</span>
+              <strong>{search ? "Nenhuma tarefa encontrada" : "Tudo em dia por aqui!"}</strong>
+              <p>{search ? "Tente buscar por outro termo." : "Adicione uma tarefa para começar."}</p>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <footer>Feito para ajudar você a chegar mais longe <span aria-hidden="true">✦</span></footer>
+    </main>
+  );
+}
